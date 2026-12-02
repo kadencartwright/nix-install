@@ -9,20 +9,20 @@
 
 let
   platformSystem = pkgs.stdenv.hostPlatform.system;
-  chatgptVersion = "26.1117.41037";
+  chatgptVersion = "26.1123.92249";
   codex = pkgsUnstable.callPackage ../packages/codex.nix { };
   # Pin the release manifest while retaining nixpkgs' native binary packaging.
   claudeCode = pkgsUnstable.claude-code.override {
     manifest = {
-      version = "2.1.330";
+      version = "2.1.334";
       platforms = {
         linux-x64 = {
           binary = "claude.zst";
-          checksum = "d53a3f9aab93c87bba0813d1101677677b457100824f5c3604fea9915ac5237a";
+          checksum = "6e9a33ea03db155d11eeb65ce30ae18067247dc47115499cbc1c3fd769759b35";
         };
         linux-arm64 = {
           binary = "claude.zst";
-          checksum = "fd32a5b1552693c801e6f6cb3dc77e39c2438a873d00600558bae8bdc06b20bd";
+          checksum = "35f12a8209b1e961e9517f080ac2bb2b182c9f22c73c4e558fb9c63a1df4a44c";
         };
       };
     };
@@ -37,7 +37,7 @@ let
         version = chatgptVersion;
         src = pkgs.fetchurl {
           url = "https://persistent.oaistatic.com/codex-app-prod/linux/deb/pool/main/c/chatgpt/chatgpt_${chatgptVersion}_amd64.deb";
-          hash = "sha256-gw4lG2ykrUX+aQQSenkOjwD3wm7UyAOUc/cyPHxOJpI=";
+          hash = "sha256-n+1/BO4GwbuWSXotT7c3seycEXsVXm58g2XSE5a0ZxE=";
         };
         # New releases omit the bundled Tectonic binary (and its bin directory).
         # Keep the upstream replacement symlink at the path the plugin probes.

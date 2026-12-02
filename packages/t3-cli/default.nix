@@ -18,19 +18,19 @@ let
 in
 buildNpmPackage rec {
   pname = "t3-cli";
-  version = "0.1.11";
+  version = "0.1.13";
   nodejs = nodejs_22;
 
   src = fetchurl {
     url = "https://registry.npmjs.org/t3/-/t3-${version}.tgz";
-    hash = "sha512-LwGw1MBUrKJfqjTl/75QpAPbD3TBoyyPA8NgNrQh0yb0cQHGzoOBYuHcZa17rRcbLAULGCf9Bn/9ntEYUmxlLw==";
+    hash = "sha512-eZwvOo6N+zZb9g8vK1PYI7S3kOeVyjcFLOAME3YVbpvRGp6qZo21VfBHRCgOidoJGWiUdNRtFkIEGUs1I1wTSw==";
   };
   sourceRoot = "package";
 
   # Since 0.1.2 npm only ships a downloader; pin its runtime at build time.
   runtime = fetchurl {
     url = "https://github.com/pingdotgg/t3code/releases/download/v${version}/t3-${version}-linux-x64.tar.gz";
-    hash = "sha256-K2kcB/W8ta3qSoY9UySq59shvW2CKAzsd4eDbcqgE+E=";
+    hash = "sha256-ZOD4RG0/YYsVfU5aCmgIqzyL8aGz5E6rMQDlVL4F5dc=";
   };
 
   npmDeps = importNpmLock {

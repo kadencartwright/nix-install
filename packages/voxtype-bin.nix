@@ -16,17 +16,17 @@
 }:
 
 let
-  version = "1.3.1";
+  version = "1.3.2";
   fetchBinary =
     variant: hash:
     fetchurl {
       url = "https://github.com/peteonrails/voxtype/releases/download/v${version}/voxtype-${version}-linux-x86_64-${variant}";
       inherit hash;
     };
-  daemon = fetchBinary "onnx-avx2" "sha256-W3caGMHXav4gjquMbhGPhYYA5uE33ioQ12MOeBpqD/o=";
-  audioBridge = fetchBinary "audio-bridge" "sha256-ywv5k6crx9CM6+vBDPFDYCVF+ZJaDNra2UCIjZyv/xo=";
-  osd = fetchBinary "osd" "sha256-07luPvkUUr8Y1M7hIFdKGqpEcwctjBZba2a4OXk5/EY=";
-  osdQuickshell = fetchBinary "osd-quickshell" "sha256-2gIgDBt+kaFC5aRs9tL515wNb2BZThi078TaRB7B5Bo=";
+  daemon = fetchBinary "onnx-avx2" "sha256-r/geYD5/i0MI0Oz9oUQ9Jm4zRIm/ASlIZafXB35iEWc=";
+  audioBridge = fetchBinary "audio-bridge" "sha256-Xc4QLxE0Fjw1h9QnPzbH0rZ0zZ/zM1hIyYYET1KFLr0=";
+  osd = fetchBinary "osd" "sha256-TWCUYiogfqTgHg2p6cx8kKPPG4hARaO+lMH6AWW0qLw=";
+  osdQuickshell = fetchBinary "osd-quickshell" "sha256-mTu+CQ/6NxdRQ2cAbgtTIiGV2+Weu8UIRAela0SVFug=";
 in
 stdenv.mkDerivation {
   pname = "voxtype-bin";
