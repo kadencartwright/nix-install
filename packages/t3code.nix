@@ -8,10 +8,10 @@
 
 let
   pname = "t3code";
-  version = "0.1.11";
+  version = "0.1.13";
   src = fetchurl {
     url = "https://github.com/pingdotgg/t3code/releases/download/v${version}/T3-Code-x86_64.AppImage";
-    hash = "sha256-i6oGp7uqP3KdaUZvshHtcAbWpuTYALns2s2DH9FoaxQ=";
+    hash = "sha256-2sG76ek8Gl+wlCMyvvqZhZf2oIYjKod2bvXYI1pE9W0=";
   };
   appimageContents = appimageTools.extract {
     inherit pname version src;
