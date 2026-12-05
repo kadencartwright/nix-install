@@ -23,7 +23,10 @@
     # runs at 44.1 kHz: for it, set engine.sampleRate = 44100 and route to
     # "GE150Pro.*:capture_FL" / "GE150Pro.*:playback_FL|FR".)
     engine.sampleRate = 48000;
-    engine.blockSize = 128;
+    # 64 frames = 1.33 ms per buffer at 48 kHz. If it crackles (the Scarlett
+    # and the KM-HA03 run on separate clocks, so PipeWire resamples between
+    # them), go back to 128.
+    engine.blockSize = 64;
 
     # A `~` spec is one POSIX regex, matched against JACK port names.
     engine.connectInputs = [ "~Scarlett.*:capture_(FL|AUX0)$" ];
