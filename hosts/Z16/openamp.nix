@@ -18,10 +18,13 @@
     enable = true;
     user = "k";
 
-    # 128 frames: the GE150 only runs at 44.1 kHz, so PipeWire resamples it to
-    # the 48 kHz graph, and at 64 frames that drops out about once a second.
-    # (Measured 2026-12-05: 64 -> ~1 xrun/s, 128 -> ~5 xruns/min.) Native
-    # 44.1 kHz support in OpenAmp is in progress; it was clean at 128.
+    # The GE150 only runs at 44.1 kHz. Running the graph at its rate avoids
+    # PipeWire resampling the USB stream (which dropped out ~1/s at 64 frames
+    # and ~5/min at 128); NAM captures still run at their 48 kHz training
+    # rate behind OpenAmp's resampler (~0.6 ms). Measured 2026-12-05 at
+    # 44.1 kHz: 128 frames clean over 30 s, 64 frames 1 xrun in 30 s.
+    # The Scarlett is pinned to the same rate when it is the one plugged in.
+    engine.sampleRate = 44100;
     engine.blockSize = 128;
 
     # A `~` spec is one POSIX regex (its own `|` included); first match wins.
