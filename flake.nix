@@ -26,6 +26,9 @@
       inputs.nixpkgs.follows = "nixpkgs-unstable";
     };
 
+    # Live guitar host (Z16). Keeps its own nixpkgs pin, which its tests ran on.
+    openamp.url = "github:kadencartwright/openamp";
+
     disko = {
       url = "github:nix-community/disko/latest";
       inputs.nixpkgs.follows = "nixpkgs";

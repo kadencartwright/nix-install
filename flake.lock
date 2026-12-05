@@ -78,6 +78,25 @@
         "type": "github"
       }
     },
+    "nam-core": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1794381319,
+        "narHash": "sha256-jxCEufv8sXyzfzyoWBC5XqApT+QwIzWsKoDHuReWrkk=",
+        "ref": "refs/heads/main",
+        "rev": "d3189ed482ded880c128bf312941266c4fa5ceec",
+        "revCount": 184,
+        "submodules": true,
+        "type": "git",
+        "url": "https://github.com/sdatkinson/NeuralAmpModelerCore"
+      },
+      "original": {
+        "rev": "d3189ed482ded880c128bf312941266c4fa5ceec",
+        "submodules": true,
+        "type": "git",
+        "url": "https://github.com/sdatkinson/NeuralAmpModelerCore"
+      }
+    },
     "nixos-hardware": {
       "inputs": {
         "nixpkgs": "nixpkgs"
@@ -159,6 +178,22 @@
       }
     },
     "nixpkgs_4": {
+      "locked": {
+        "lastModified": 1796208495,
+        "narHash": "sha256-G8xrdE/SekvMGFcFUBT6yRhWtfuewfq9tCb70HiSy3k=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "ddb397fda8b255035d717e1d2b9170f57a8edfc7",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-26.11",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
+    "nixpkgs_5": {
       "locked": {
         "lastModified": 1792116957,
         "narHash": "sha256-EjZqHKObBfIOeHZnMRVV87HB3pPq/WBkmRJWyFxmZu8=",
@@ -245,6 +280,25 @@
         "type": "github"
       }
     },
+    "openamp": {
+      "inputs": {
+        "nam-core": "nam-core",
+        "nixpkgs": "nixpkgs_4"
+      },
+      "locked": {
+        "lastModified": 1796497929,
+        "narHash": "sha256-t1XrR4XWP1w62QbeyflNz6tCDDwaUbyVKAVi+L7W1J8=",
+        "owner": "kadencartwright",
+        "repo": "openamp",
+        "rev": "7001b3e6486122b9e4f621c0c10222b312f15866",
+        "type": "github"
+      },
+      "original": {
+        "owner": "kadencartwright",
+        "repo": "openamp",
+        "type": "github"
+      }
+    },
     "pi": {
       "inputs": {
         "nixpkgs": [
@@ -302,6 +356,7 @@
         "omarchy": "omarchy",
         "onedark-wallpapers": "onedark-wallpapers",
         "openai-chatgpt-desktop-nix": "openai-chatgpt-desktop-nix",
+        "openamp": "openamp",
         "pi": "pi",
         "portmux": "portmux",
         "sops-nix": "sops-nix",
@@ -310,7 +365,7 @@
     },
     "sops-nix": {
       "inputs": {
-        "nixpkgs": "nixpkgs_4"
+        "nixpkgs": "nixpkgs_5"
       },
       "locked": {
         "lastModified": 1795471345,
