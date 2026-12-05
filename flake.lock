@@ -286,11 +286,11 @@
         "nixpkgs": "nixpkgs_4"
       },
       "locked": {
-        "lastModified": 1796508378,
-        "narHash": "sha256-xjpm5p6C98rEG2CNHhCHBFW8AJKO4HMBfrtpxlkDv0Q=",
+        "lastModified": 1796508961,
+        "narHash": "sha256-UmoBmmg8Id1NDFAIkwRjpjdIlJV98EhECk4/wsjhmx8=",
         "owner": "kadencartwright",
         "repo": "openamp",
-        "rev": "8ac0b082257c3397acdc0d35a006128adfbda17d",
+        "rev": "67f8a56a86de600c85917a1022a8d51b3b804192",
         "type": "github"
       },
       "original": {
