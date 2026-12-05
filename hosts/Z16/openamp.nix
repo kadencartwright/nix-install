@@ -4,11 +4,11 @@
 # UI: "OpenAmp" in the app launcher, or http://localhost:8484 (loopback only).
 # Logs: `systemctl --user status openamp-engine openamp-control`.
 #
-# Interfaces: whichever is plugged in gets auto-connected (guitar -> in_1,
-# out_1/out_2 -> its outputs):
-#   - Mooer GE150 Pro Li (USB, fixed 44.1 kHz). Use a patch with its own
-#     amp/cab off so OpenAmp gets the clean guitar.
-#   - Focusrite Scarlett 2i2 3rd gen, guitar in input 1 set to INST.
+# Routing: guitar from the Focusrite Scarlett 2i2 (input 1, set to INST);
+# out_1/out_2 to the KINMAX KM-HA03 headphone amp. The two are separate USB
+# devices with their own clocks, so PipeWire resamples one to the other
+# (adaptively); if that ever drops out, use the Scarlett's own line outs
+# (the module's default routing) instead.
 { inputs, ... }:
 
 {
@@ -18,20 +18,18 @@
     enable = true;
     user = "k";
 
-    # The GE150 only runs at 44.1 kHz. Running the graph at its rate avoids
-    # PipeWire resampling the USB stream (which dropped out ~1/s at 64 frames
-    # and ~5/min at 128); NAM captures still run at their 48 kHz training
-    # rate behind OpenAmp's resampler (~0.6 ms). Measured 2026-12-05 at
-    # 44.1 kHz: 128 frames clean over 30 s, 64 frames 1 xrun in 30 s.
-    # The Scarlett is pinned to the same rate when it is the one plugged in.
-    engine.sampleRate = 44100;
+    # 48 kHz: the rate NAM captures are trained at (no model resampling), and
+    # the Scarlett's. (The Mooer GE150 Pro Li, used before 2026-12-05, only
+    # runs at 44.1 kHz: for it, set engine.sampleRate = 44100 and route to
+    # "GE150Pro.*:capture_FL" / "GE150Pro.*:playback_FL|FR".)
+    engine.sampleRate = 48000;
     engine.blockSize = 128;
 
-    # A `~` spec is one POSIX regex (its own `|` included); first match wins.
-    engine.connectInputs = [ "~(Scarlett.*:capture_(FL|AUX0)|GE150Pro.*:capture_FL)$" ];
+    # A `~` spec is one POSIX regex, matched against JACK port names.
+    engine.connectInputs = [ "~Scarlett.*:capture_(FL|AUX0)$" ];
     engine.connectOutputs = [
-      "~(Scarlett.*:playback_(FL|AUX0)|GE150Pro.*:playback_FL)$"
-      "~(Scarlett.*:playback_(FR|AUX1)|GE150Pro.*:playback_FR)$"
+      "~KINMAX_KM_HA03.*:playback_FL$"
+      "~KINMAX_KM_HA03.*:playback_FR$"
     ];
 
     realtime.enable = true; # rtkit + @audio rtprio/memlock limits; adds k to audio
