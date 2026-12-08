@@ -131,7 +131,9 @@ let
       exit 1
     '';
   };
-  voxtype = pkgs.callPackage ../packages/voxtype-bin.nix { };
+  voxtype = pkgs.callPackage ../packages/voxtype-bin.nix {
+    ggufWorker = pkgs.callPackage ../packages/voxtype-gguf-worker { };
+  };
   voxtypeHistory = pkgs.writeShellApplication {
     name = "voxtype-history";
     runtimeInputs = [
@@ -596,35 +598,13 @@ let
       esac
     '';
   };
-  parakeetModelRevision = "8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce";
-  fetchParakeetModelFile =
-    name: hash:
-    pkgs.fetchurl {
-      url = "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/${parakeetModelRevision}/${name}";
-      inherit hash;
-    };
-  parakeetModel = pkgs.linkFarm "parakeet-tdt-0.6b-v3-onnx" [
-    {
-      name = "encoder-model.onnx";
-      path = fetchParakeetModelFile "encoder-model.onnx" "sha256-mKdLIbTMABfB5wMDGaSpb0qVBuUPBwjzpRbQKnfJa7E=";
-    }
-    {
-      name = "encoder-model.onnx.data";
-      path = fetchParakeetModelFile "encoder-model.onnx.data" "sha256-miLTcsUUVcNPE0BdolILrvtxJb0WmBOXVhQj7TLSTzY=";
-    }
-    {
-      name = "decoder_joint-model.onnx";
-      path = fetchParakeetModelFile "decoder_joint-model.onnx" "sha256-6Xjd9miFJxgsEP3i60uDBoQhZImF7yP3qGvnMr6HBsE=";
-    }
-    {
-      name = "vocab.txt";
-      path = fetchParakeetModelFile "vocab.txt" "sha256-1YVEZ56kvGrFY9H1Ret9R0vWz6Rn8KbiwdwcfTfjw10=";
-    }
-    {
-      name = "config.json";
-      path = fetchParakeetModelFile "config.json" "sha256-ZmkDx2uXmMrywhCv1PbNYLCKjb+YAOyNejvA0hSKxGY=";
-    }
-  ];
+  # Cohere Transcribe 2.0 Nano (450M), transcribe.cpp GGUF conversion, run by
+  # the rebuilt voxtype-gguf-worker on the CPU.
+  cohereNanoModel = pkgs.fetchurl {
+    name = "cohere-transcribe-2.0-nano-Q8_0.gguf";
+    url = "https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf/resolve/e964315c3683c5c767418452ccce0819f455ac11/cohere-transcribe-2.0-nano-Q8_0.gguf";
+    hash = "sha256-KvsWvOA+dfLCWu/D28Dquoc0qYpt2zu6UBR9a2/LzYk=";
+  };
 in
 {
   home.packages = lib.mkIf isDesktop [
@@ -671,9 +651,9 @@ in
   xdg.configFile."voxtype/config.toml" = lib.mkIf isDesktop {
     text = ''
       # Omarchy-style local dictation: Hyprland owns the keys and Voxtype owns
-      # recording, local Parakeet transcription, and typing at the cursor.
+      # recording, local Cohere Transcribe transcription, and typing at the cursor.
       state_file = "auto"
-      engine = "parakeet"
+      engine = "cohere"
 
       [hotkey]
       enabled = false
@@ -694,11 +674,11 @@ in
       enabled = true
       frontend = "quickshell"
 
-      [parakeet]
-      model = "${parakeetModel}"
-      model_type = "tdt"
+      [cohere]
+      model = "${cohereNanoModel}"
+      gguf_backend = "cpu"
+      language = "en"
       on_demand_loading = false
-      streaming = false
 
       [output]
       # Clipboard paste avoids wtype's per-character keycode corruption in

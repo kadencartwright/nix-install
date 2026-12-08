@@ -13,6 +13,8 @@
   dotool,
   xclip,
   xdotool,
+  # transcribe.cpp worker for GGUF models; voxtype looks for it next to itself.
+  ggufWorker,
 }:
 
 let
@@ -38,14 +40,15 @@ stdenv.mkDerivation {
   nativeBuildInputs = [ autoPatchelfHook makeWrapper ];
   buildInputs = [ stdenv.cc.cc.lib alsa-lib ];
 
-  # Upstream's ONNX/AVX2 release statically includes ONNX Runtime. No local
-  # Rust, Whisper/Vulkan, or ONNX Runtime compilation is needed.
+  # Upstream's ONNX/AVX2 release statically includes ONNX Runtime. Only the
+  # small GGUF worker is compiled locally (see ./voxtype-gguf-worker).
   installPhase = ''
     runHook preInstall
     install -Dm755 ${daemon} "$out/bin/voxtype"
     install -Dm755 ${audioBridge} "$out/bin/voxtype-audio-bridge"
     install -Dm755 ${osd} "$out/bin/voxtype-osd"
     install -Dm755 ${osdQuickshell} "$out/bin/voxtype-osd-quickshell"
+    ln -s ${lib.getExe ggufWorker} "$out/bin/voxtype-gguf-worker"
     runHook postInstall
   '';
 
@@ -65,7 +68,7 @@ stdenv.mkDerivation {
   '';
 
   meta = {
-    description = "Prebuilt Voxtype with ONNX/Parakeet support (AVX2 required)";
+    description = "Prebuilt Voxtype (ONNX build plus a local GGUF worker, AVX2 required)";
     homepage = "https://github.com/peteonrails/voxtype";
     license = lib.licenses.mit;
     platforms = [ "x86_64-linux" ];
