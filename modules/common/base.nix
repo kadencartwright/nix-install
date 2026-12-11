@@ -18,5 +18,6 @@
     vim
   ];
 
+  programs._1password.enable = true;
   programs.zsh.enable = true;
 }

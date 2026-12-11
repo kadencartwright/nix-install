@@ -36,6 +36,11 @@ in
 
   services.fwupd.enable = true;
 
+  programs._1password-gui = {
+    enable = true;
+    polkitPolicyOwners = [ "k" ];
+  };
+
   programs.ydotool.enable = true;
 
   # LocalSend discovery uses multicast UDP and transfers use TCP on the same
