@@ -49,7 +49,6 @@ rm -f "$out/lib/chatgpt/resources/plugins/openai-bundled/plugins/latex/bin/tecto
             oldAttrs.installPhase;
       });
   pi = inputs.pi.packages.${platformSystem}.default;
-  portmux = inputs.portmux.packages.${platformSystem}.default;
   t3 = pkgsUnstable.callPackage ../packages/t3-cli { inherit codex; };
   t3code = pkgsUnstable.callPackage ../packages/t3code.nix { inherit codex; };
 in
@@ -77,7 +76,6 @@ in
   ++ [ codex ]
   ++ [ claudeCode ]
   ++ [ herdr ]
-  ++ [ portmux ]
   ++ lib.optionals pkgs.stdenv.hostPlatform.isx86_64 [
     t3
     t3code
