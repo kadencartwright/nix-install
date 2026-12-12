@@ -235,24 +235,6 @@ uses its native parallel fprintd integration with password fallback. Enroll a
 finger once with `sudo fprintd-enroll k`; the enrolled print is then available
 to sudo and the lock screen.
 
-## Battlefield 1943 Reborn on Z16
-
-Run `nhr` on Z16 after the change reaches `origin/main`. Open **Battlefield 1943
-Reborn** in the app launcher or run `bf1943`. Connect your controller before
-launch. The client uses SDL3 and the laptop's Vulkan drivers.
-
-At first start choose your language and select your own Xbox 360 package
-from `5841097E/000D0000` on your console storage. See the
-[upstream instructions](https://github.com/TekRantGaming/Battlefield-1943-Reborn/blob/v0.4.8.9/README.md#install-on-linux-steam-deck-and-handhelds).
-Keep that file outside the repository. The Nix build needs no game data.
-
-The game installs under `$XDG_DATA_HOME/bf1943-reborn/game` (normally
-`~/.local/share/bf1943-reborn/game`). Settings, progress and logs live under
-`$XDG_CONFIG_HOME/bf1943-reborn` (normally `~/.config/bf1943-reborn`).
-The extracted client skips AppImage self-updates. If servers require a newer
-version, update the pinned release, hash and SquashFS offset in
-[the package](packages/bf1943-reborn/default.nix) and rebuild.
-
 ## Shared Photos
 
 Z16, T16, and X1C synchronize `~/Photos` with the same Google Drive folder,
