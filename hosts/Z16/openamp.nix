@@ -1,20 +1,21 @@
-# OpenAmp: live guitar host (NAM amps, cab IRs, stereo FX, touch UI).
-# Source and docs: https://github.com/kadencartwright/openamp
-#
-# UI: "OpenAmp" in the app launcher, or http://localhost:8484 (loopback only).
-# Logs: `systemctl --user status openamp-engine openamp-control`.
-#
-# Routing: not set here. OpenAmp remembers the connections last used (I/O
-# tab, qpwgraph, pw-link) in ~/.local/state/openamp/routing.json and restores
-# them after restarts and re-plugging. The module's Scarlett 2i2 defaults
-# (input 1 -> in_1, line outs 1/2 <- out_1/out_2) only apply to ports that
-# were never routed; delete routing.json to go back to them.
-{ inputs, ... }:
+# OpenAmp Desktop owns its engine while the window is open. Keep the old
+# service data directory for routing, presets, models and MCP discovery.
+{ inputs, pkgs, ... }:
 
+let
+  plugins = inputs.openamp.packages.${pkgs.stdenv.hostPlatform.system}.openamp-plugins;
+in
 {
   imports = [ inputs.openamp.nixosModules.default ];
 
+  home-manager.users.k = { config, ... }: {
+    home.sessionVariables.OPENAMP_DESKTOP_STATE = "${config.home.homeDirectory}/.local/state/openamp";
+    home.file.".clap/OpenAmp.clap".source = "${plugins}/lib/clap/OpenAmp.clap";
+    home.file.".vst3/OpenAmp.vst3".source = "${plugins}/lib/vst3/OpenAmp.vst3";
+  };
+
   services.openamp = {
+    desktopMode = true;
     enable = true;
     user = "k";
 
