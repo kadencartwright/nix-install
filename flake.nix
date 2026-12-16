@@ -22,7 +22,8 @@
     };
 
     # Live guitar host (Z16). Keeps its own nixpkgs pin, which its tests ran on.
-    openamp.url = "github:kadencartwright/openamp";
+    # Fetch the private source using the user’s GitHub SSH key.
+    openamp.url = "git+ssh://git@github.com/kadencartwright/openamp.git?ref=main";
 
     disko = {
       url = "github:nix-community/disko/latest";

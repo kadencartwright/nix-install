@@ -286,17 +286,18 @@
         "nixpkgs": "nixpkgs_4"
       },
       "locked": {
-        "lastModified": 1797189960,
-        "narHash": "sha256-P2Q1SHNKOS07b32x75wTUSdO3y/tBgzDwdiXc390TWU=",
-        "owner": "kadencartwright",
-        "repo": "openamp",
-        "rev": "ec1f1a4a5c24bf041f83947d25c3c9fad51c7662",
-        "type": "github"
+        "lastModified": 1797450486,
+        "narHash": "sha256-KvJRNLxfn/7rOw/ZAaxvwfUU95s74h55bBK1L48B8C8=",
+        "ref": "main",
+        "rev": "b975126d1a45fcdce80abb49bc6b5b67fdae815b",
+        "revCount": 21,
+        "type": "git",
+        "url": "ssh://git@github.com/kadencartwright/openamp.git"
       },
       "original": {
-        "owner": "kadencartwright",
-        "repo": "openamp",
-        "type": "github"
+        "ref": "main",
+        "type": "git",
+        "url": "ssh://git@github.com/kadencartwright/openamp.git"
       }
     },
     "pi": {
