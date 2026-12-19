@@ -23,7 +23,7 @@ idle baseline.
 | Kernel / generation | 6.18.66, NixOS 26.05.20261201 (older than this branch's lock, 20261209) |
 | Battery | SMP 5B10W51887, 275 cycles, **65.08 Wh full** / 72.01 Wh design (**90.4 % health**) |
 | Charge thresholds | start 90 %, stop 95 % (battery-care) |
-| Charger at the time | USB-C at **5 V × 3 A (15 W)**. The battery charged at only 7.4 W from 1 % during a build, and the laptop then dropped off the network. |
+| Charger reading | UCSI reports 5 V × 3 A even while the battery charges at 31.9 W, so it shows the advertised baseline, not the negotiated power. Don't use it to judge the adapter. |
 | CPU driver | `amd-pstate-epp`, status `active`, prefcore enabled, boost 1 |
 | Policy on AC | PPD `performance` → governor performance, EPP performance, platform_profile performance |
 | Platform profiles | `thinkpad-acpi-profile`: low-power / balanced / performance |
@@ -121,8 +121,8 @@ presets. This section is a plan until that harness lands on this branch.
 ## Remaining live tests (not yet run)
 
 - [ ] A real discharge on an idle desktop and on the mixed workload, P1 vs P0.
-      **No discharge has been measured yet** (the battery was at 1 % on a
-      15 W charger).
+      **No discharge has been measured yet** (the battery was at 1 % and
+      charging).
 - [ ] After `nhr`, confirm `energy_performance_preference` reads
       `balance_power` on battery and `performance` on AC.
 - [ ] dGPU stays `suspended` through the browser, Spotify and Slack.
