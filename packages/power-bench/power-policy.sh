@@ -1,0 +1,143 @@
+# Transient CPU policy switcher for battery trials. Runs as root via a narrow
+# sudo rule, so every argument is validated against fixed vocabularies and
+# kernel-provided choice lists. Nothing here persists across reboot.
+#
+#   power-policy show
+#   power-policy apply [--platform P] [--epp E] [--max-perf-pct N] [--turbo on|off]
+#   power-policy restore          # write back the values saved by the first apply
+#   power-policy rapl             # read-only RAPL energy counters (root-only files)
+#
+# PPD watches platform_profile and switches its own profile (rewriting EPP) when
+# it changes, so platform is written first and EPP last, after PPD settles.
+
+state=/run/power-policy
+cpu=/sys/devices/system/cpu
+platform=/sys/firmware/acpi/platform_profile
+
+die() { echo "power-policy: $*" >&2; exit 2; }
+
+epp_files() { compgen -G "$cpu/cpufreq/policy[0-9]*/energy_performance_preference" || true; }
+boost_files() { compgen -G "$cpu/cpufreq/policy[0-9]*/boost" || true; }
+
+show() {
+  printf 'ppd=%s platform=%s\n' "$(powerprofilesctl get 2>/dev/null || echo '?')" "$(cat "$platform" 2>/dev/null || echo none)"
+  [[ -r $cpu/intel_pstate/no_turbo ]] && printf 'no_turbo=%s max_perf_pct=%s\n' "$(cat $cpu/intel_pstate/no_turbo)" "$(cat $cpu/intel_pstate/max_perf_pct)"
+  [[ -r $cpu/cpufreq/boost ]] && printf 'boost=%s\n' "$(cat $cpu/cpufreq/boost)"
+  local f
+  for f in $(epp_files); do printf '%s\n' "$(cat "$f")"; done | sort | uniq -c | sed 's/^ */epp x/'
+  [[ -e $state/saved ]] && echo "saved state present: $state/saved (run restore)"
+  return 0
+}
+
+save() {
+  [[ -e $state/saved ]] && return 0
+  install -d -m 0700 "$state"
+  local f
+  {
+    printf 'platform %s\n' "$(cat "$platform" 2>/dev/null || echo -)"
+    printf 'no_turbo %s\n' "$(cat $cpu/intel_pstate/no_turbo 2>/dev/null || echo -)"
+    printf 'max_perf_pct %s\n' "$(cat $cpu/intel_pstate/max_perf_pct 2>/dev/null || echo -)"
+    printf 'global_boost %s\n' "$(cat $cpu/cpufreq/boost 2>/dev/null || echo -)"
+    for f in $(epp_files); do printf 'epp %s %s\n' "${f#"$cpu"/cpufreq/}" "$(cat "$f")"; done
+    for f in $(boost_files); do printf 'boost %s %s\n' "${f#"$cpu"/cpufreq/}" "$(cat "$f")"; done
+  } > "$state/saved.tmp"
+  mv "$state/saved.tmp" "$state/saved"
+}
+
+valid_platform() {
+  [[ -r ${platform}_choices ]] || die "no platform_profile on this machine"
+  local c choices
+  read -r -a choices < "${platform}_choices"
+  for c in "${choices[@]}"; do [[ $c == "$1" ]] && return 0; done
+  die "platform '$1' not in: $(cat "${platform}_choices")"
+}
+
+valid_epp() {
+  case "$1" in
+    performance|balance_performance|default|balance_power|power) return 0 ;;
+  esac
+  [[ $1 =~ ^[0-9]{1,3}$ ]] && (( 10#$1 <= 255 )) && return 0
+  die "epp must be performance|balance_performance|default|balance_power|power or 0-255"
+}
+
+write_epp() {
+  local f
+  for f in $(epp_files); do echo "$1" > "$f" || die "EPP write failed for $f (governor must be powersave)"; done
+}
+
+settle() { sleep 1; }
+
+apply() {
+  local plat="" epp="" pct="" turbo=""
+  while (($#)); do
+    case "$1" in
+      --platform) plat=${2-}; valid_platform "$plat"; shift 2 ;;
+      --epp) epp=${2-}; valid_epp "$epp"; shift 2 ;;
+      --max-perf-pct) pct=${2-}
+        if ! [[ $pct =~ ^[0-9]{2,3}$ ]] || (( 10#$pct < 30 || 10#$pct > 100 )); then die "max-perf-pct must be 30-100"; fi
+        shift 2 ;;
+      --turbo) turbo=${2-}; [[ $turbo == on || $turbo == off ]] || die "turbo must be on|off"; shift 2 ;;
+      *) die "unknown argument '$1'" ;;
+    esac
+  done
+  [[ -n $plat$epp$pct$turbo ]] || die "nothing to apply"
+  save
+  if [[ -n $plat ]]; then echo "$plat" > "$platform"; settle; fi
+  if [[ -n $turbo ]]; then
+    if [[ -w $cpu/intel_pstate/no_turbo ]]; then
+      if [[ $turbo == on ]]; then echo 0; else echo 1; fi > $cpu/intel_pstate/no_turbo
+    fi
+    local f
+    for f in $cpu/cpufreq/boost $(boost_files); do
+      if [[ -w $f ]]; then
+        if [[ $turbo == on ]]; then echo 1; else echo 0; fi > "$f"
+      fi
+    done
+  fi
+  if [[ -n $pct ]]; then
+    [[ -w $cpu/intel_pstate/max_perf_pct ]] || die "max_perf_pct needs intel_pstate"
+    echo "$pct" > $cpu/intel_pstate/max_perf_pct
+  fi
+  [[ -n $epp ]] && write_epp "$epp"
+  show
+}
+
+restore() {
+  [[ -r $state/saved ]] || { echo "power-policy: nothing saved"; show; return 0; }
+  local kind a b
+  # Platform first (PPD follows it), then everything PPD may have rewritten.
+  while read -r kind a b; do
+    [[ $kind == platform && $a != - ]] && { echo "$a" > "$platform"; settle; }
+  done < "$state/saved"
+  while read -r kind a b; do
+    case "$kind" in
+      no_turbo) [[ $a != - ]] && echo "$a" > $cpu/intel_pstate/no_turbo ;;
+      max_perf_pct) [[ $a != - ]] && echo "$a" > $cpu/intel_pstate/max_perf_pct ;;
+      global_boost) [[ $a != - ]] && echo "$a" > $cpu/cpufreq/boost ;;
+      epp) [[ $a =~ ^policy[0-9]+/energy_performance_preference$ ]] && echo "$b" > "$cpu/cpufreq/$a" ;;
+      boost) [[ $a =~ ^policy[0-9]+/boost$ ]] && echo "$b" > "$cpu/cpufreq/$a" ;;
+    esac
+  done < "$state/saved"
+  rm -f "$state/saved"
+  show
+}
+
+rapl() {
+  local z
+  for z in /sys/class/powercap/intel-rapl:*; do
+    if [[ -r $z/energy_uj ]]; then
+      printf '%s %s %s\n' "$(cat "$z/name")" "$(cat "$z/energy_uj")" "$(cat "$z/max_energy_range_uj")"
+    fi
+  done
+}
+
+[[ $EUID == 0 ]] || die "run with sudo"
+cmd=${1-}
+shift || true
+case "$cmd" in
+  show) show ;;
+  apply) apply "$@" ;;
+  restore) restore ;;
+  rapl) rapl ;;
+  *) die "usage: power-policy {show|apply|restore|rapl}" ;;
+esac

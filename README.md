@@ -529,3 +529,7 @@ handler and a 30-second timer keep the limits applied, including after resume.
 Per-host limits can be changed with `hardware.batteryCare.startThreshold` and
 `hardware.batteryCare.stopThreshold`. Once changes are committed to `origin/main`,
 run `nhr` on each laptop to apply them.
+
+Battery-life and responsiveness trials use the shared
+[power-bench harness](docs/power-bench.md). X1C tuning, measurements and pending
+live tests are in [docs/x1c-battery.md](docs/x1c-battery.md).
