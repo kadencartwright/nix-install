@@ -89,7 +89,30 @@ apply() {
   done
   [[ -n $plat$epp$pct$turbo ]] || die "nothing to apply"
   save
-  if [[ -n $plat ]]; then echo "$plat" > "$platform"; settle; fi
+  if [[ -n $plat ]]; then
+    echo "$plat" > "$platform"
+    # PPD follows a platform write by switching its own profile and then
+    # rewriting EPP/boost/min freq; wait for that before writing ours.
+    local want
+    case "$plat" in low-power|quiet|cool) want=power-saver ;; performance) want=performance ;; *) want=balanced ;; esac
+    for _ in 1 2 3 4 5 6 7 8 9 10; do
+      [[ $(powerprofilesctl get 2>/dev/null) == "$want" ]] && break
+      sleep 0.5
+    done
+    settle
+  fi
+  local try
+  for try in 1 2 3 4 5; do
+    write_rest
+    sleep 1
+    if verify; then show; return 0; fi
+    echo "power-policy: values changed under us (PPD race), retry $try" >&2
+    settle
+  done
+  die "could not make the requested policy stick; current state: $(show | tr '\n' ' ')"
+}
+
+write_rest() {
   if [[ -n $turbo ]]; then
     if [[ -w $cpu/intel_pstate/no_turbo ]]; then
       if [[ $turbo == on ]]; then echo 0; else echo 1; fi > $cpu/intel_pstate/no_turbo
@@ -105,8 +128,24 @@ apply() {
     [[ -w $cpu/intel_pstate/max_perf_pct ]] || die "max_perf_pct needs intel_pstate"
     echo "$pct" > $cpu/intel_pstate/max_perf_pct
   fi
-  [[ -n $epp ]] && write_epp "$epp"
-  show
+  if [[ -n $epp ]]; then write_epp "$epp"; fi
+}
+
+# Read back every value apply wrote. EPP "default" and numeric EPP read back
+# as a firmware-chosen name, so they are not compared.
+verify() {
+  local f v want_b
+  if [[ -n $plat ]] && [[ $(cat "$platform") != "$plat" ]]; then return 1; fi
+  if [[ -n $turbo ]]; then
+    if [[ $turbo == on ]]; then want_b=1; else want_b=0; fi
+    if [[ -r $cpu/intel_pstate/no_turbo ]] && [[ $(cat $cpu/intel_pstate/no_turbo) != $((1 - want_b)) ]]; then return 1; fi
+    for f in $(boost_files); do [[ $(cat "$f") == "$want_b" ]] || return 1; done
+  fi
+  if [[ -n $pct ]] && [[ $(cat $cpu/intel_pstate/max_perf_pct) != "$pct" ]]; then return 1; fi
+  if [[ -n $epp && $epp != default && ! $epp =~ ^[0-9]+$ ]]; then
+    for f in $(epp_files); do v=$(cat "$f"); [[ $v == "$epp" ]] || return 1; done
+  fi
+  return 0
 }
 
 restore() {
