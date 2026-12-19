@@ -16,8 +16,11 @@ platform=/sys/firmware/acpi/platform_profile
 
 die() { echo "power-policy: $*" >&2; exit 2; }
 
-epp_files() { compgen -G "$cpu/cpufreq/policy[0-9]*/energy_performance_preference" || true; }
-boost_files() { compgen -G "$cpu/cpufreq/policy[0-9]*/boost" || true; }
+# Packaged non-interactive bash has no compgen; expand globs with nullglob.
+shopt -s nullglob
+files() { local f; for f in "$cpu"/cpufreq/policy[0-9]*/"$1"; do printf '%s\n' "$f"; done; }
+epp_files() { files energy_performance_preference; }
+boost_files() { files boost; }
 
 show() {
   printf 'ppd=%s platform=%s\n' "$(powerprofilesctl get 2>/dev/null || echo '?')" "$(cat "$platform" 2>/dev/null || echo none)"
