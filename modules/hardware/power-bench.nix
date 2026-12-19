@@ -27,6 +27,18 @@ let
     '';
   };
 
+  # Unattended runs: a headless wlroots compositor (cage) on the boot-VGA iGPU
+  # render node, isolated from the user's (possibly locked) desktop session.
+  uiBenchIsolated = pkgs.writeShellApplication {
+    name = "ui-bench-isolated";
+    runtimeInputs = [
+      pkgs.cage
+      pkgs.coreutils
+      uiBench
+    ];
+    text = builtins.readFile (src + "/ui-bench-isolated.sh");
+  };
+
   powerPolicy = pkgs.writeShellApplication {
     name = "power-policy";
     runtimeInputs = [
@@ -50,6 +62,7 @@ in
       home-manager.users.k.home.packages = [
         powerBench
         uiBench
+        uiBenchIsolated
       ];
     })
 

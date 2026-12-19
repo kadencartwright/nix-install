@@ -15,7 +15,8 @@ hardware.powerBench.policyHelper.enable = true;  # sudo power-policy (root, NOPA
 | `power-bench sample` | user | One JSON snapshot: batteries (energy, power, thresholds), AC, backlight, PPD + platform profile, per-policy driver/governor/EPP/freq/boost, intel `no_turbo`/`max_perf_pct`, `/proc/stat` counters, GPUs, RAPL if readable |
 | `power-bench trial` | user | Timed run with 10 s samples and an optional workload after `--`. Prints energy-based mean W and checks validity |
 | `power-bench compare` | user | Groups runs by label. Computes the median W, the delta and runtime ratio against a reference label, and the UI p95 ratio against AC runs, then gives a pass or fail |
-| `ui-bench [s] [Hz]` | user | Playwright and Chromium (Wayland) proxy: frame interval, key→next rAF, wheel→scroll rAF p50/p95/p99, estimated dropped frames |
+| `ui-bench [s] [Hz]` | user | Playwright and Chromium (Wayland) proxy: frame interval, key→next rAF, wheel→scroll rAF p50/p95/p99, estimated dropped frames. `DUTY=15:45` alternates 15 s of input bursts with 45 s of idle reading (no input, no rAF loop) |
+| `ui-bench-isolated [s] [Hz]` | user | Runs `ui-bench` inside a headless `cage` compositor on the boot-VGA GPU (the iGPU, never the dGPU). Works with the desktop locked or unattended. Frame pacing comes from a 60 Hz wlroots timer, not the panel |
 | `sudo power-policy` | root via a narrow sudo rule | `show`, `apply [--platform P] [--epp E] [--max-perf-pct N] [--turbo on\|off]`, `restore`, `rapl`, `discharge on\|off` |
 
 ## Guarantees and limits
