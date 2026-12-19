@@ -171,10 +171,11 @@ class SampleTests(unittest.TestCase):
 
 
 class CompareTests(unittest.TestCase):
-    def run_json(self, tmp, name, label, watts, p95, valid=True):
+    def run_json(self, tmp, name, label, watts, p95, valid=True, platform="balanced", frame=17.0):
         ui = {m: {"p95": p95} for m in pb.UI_METRICS}
-        ui.update(valid=True, estimated_drop_pct=0.5, frame_ms={"p95": 17.0})
-        data = {"label": label, "summary": {"valid": valid, "mean_w_energy": watts}, "workload": ui}
+        ui.update(valid=True, estimated_drop_pct=0.5, frame_ms={"p95": frame})
+        policy = {"platform_profile": platform, "epp_set": ["power"]}
+        data = {"label": label, "summary": {"valid": valid, "mean_w_energy": watts, "policy": policy}, "workload": ui}
         path = Path(tmp) / name
         path.write_text(json.dumps(data))
         return str(path)
@@ -198,6 +199,29 @@ class CompareTests(unittest.TestCase):
         self.assertAlmostEqual(result["C"]["runtime_ratio_vs_ref"], round(6.6 / 6.9, 3))
         self.assertEqual(result["X"]["valid_runs"], 0)
         self.assertEqual(result["X"]["verdict"], "fail")
+
+
+    def compare(self, *argv):
+        import contextlib
+        import io
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            pb.main(["compare", *argv])
+        return json.loads(buf.getvalue())["candidates"]
+
+    def test_policy_mismatch_and_frame_gate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            ac = self.run_json(tmp, "ac.json", "AC", None, 10.0, frame=17.0)
+            runs = [self.run_json(tmp, f"s{i}.json", "S", 6.0, 10.5, platform="low-power", frame=20.0) for i in range(3)]
+            runs.append(self.run_json(tmp, "s3.json", "S", 9.0, 10.5, platform="balanced", frame=20.0))
+            row = self.compare(*runs, "--ac", ac)["S"]
+            self.assertEqual(row["valid_runs"], 3)
+            self.assertEqual(row["median_w"], 6.0)
+            self.assertEqual(len(row["policy_mismatch_excluded"]), 1)
+            self.assertEqual(row["verdict"], "pass")  # frames informational by default
+            gated = self.compare(*runs, "--ac", ac, "--gate-frames")["S"]
+            self.assertEqual(gated["verdict"], "fail")
+            self.assertIn("frame_ms", gated["why"][0])
 
 
 if __name__ == "__main__":

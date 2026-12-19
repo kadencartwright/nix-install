@@ -15,7 +15,7 @@ hardware.powerBench.policyHelper.enable = true;  # sudo power-policy (root, NOPA
 | `power-bench sample` | user | One JSON snapshot: batteries (energy, power, thresholds), AC, backlight, PPD + platform profile, per-policy driver/governor/EPP/freq/boost, intel `no_turbo`/`max_perf_pct`, `/proc/stat` counters, GPUs, RAPL if readable |
 | `power-bench trial` | user | Timed run with 10 s samples and an optional workload after `--`. Prints energy-based mean W and checks validity |
 | `power-bench compare` | user | Groups runs by label. Computes the median W, the delta and runtime ratio against a reference label, and the UI p95 ratio against AC runs, then gives a pass or fail |
-| `ui-bench [s] [Hz]` | user | Playwright and Chromium (Wayland) proxy: frame interval, key→next rAF, wheel→scroll rAF p50/p95/p99, estimated dropped frames. `DUTY=15:45` alternates 15 s of input bursts with 45 s of idle reading (no input, no rAF loop) |
+| `ui-bench [s] [Hz]` | user | Playwright and Chromium (Wayland) proxy: frame interval, key→next rAF, wheel→scroll rAF p50/p95/p99, estimated dropped frames. `DUTY=15:45` alternates 15 s of input bursts with 45 s of idle reading (no input, no rAF loop). `BURST=1` adds a fixed JS and layout task (about 70 ms on a fast core) on the first input after each idle gap (cold: the CPU has clocked down) and every 2 s while active (warm). It reports `burst_work_ms` and `cold_`/`warm_burst_to_raf_ms` |
 | `ui-bench-isolated [s] [Hz]` | user | Runs `ui-bench` inside a headless `cage` compositor on the boot-VGA GPU (the iGPU, never the dGPU). Works with the desktop locked or unattended. Frame pacing comes from a 60 Hz wlroots timer, not the panel |
 | `sudo power-policy` | root via a narrow sudo rule | `show`, `apply [--platform P] [--epp E] [--max-perf-pct N] [--turbo on\|off]`, `restore`, `rapl`, `discharge on\|off` |
 
@@ -92,8 +92,11 @@ real unplug to verify.
      --reference S --target-w "$(power-bench sample | jq '[.batteries[].energy_full_uwh]|add/8e6')"
    ```
 
-   A candidate passes only if it has at least 3 valid runs, every UI p95 is
-   ≤ 1.10× the AC value, and its median W is at or under the target. The runtime
+   `compare` excludes runs whose effective policy (platform profile, EPP set,
+   turbo, max_perf_pct) differs from the majority of their label. A
+   candidate passes only if it has at least 3 valid runs, every interaction
+   p95 (key, wheel, burst) is ≤ 1.10× the AC value (frame-interval p95 is
+   reported and gated only with `--gate-frames`), and its median W is at or under the target. The runtime
    ratio against the reference is `W(ref) / W(candidate)`.
 6. Finish with `sudo power-policy restore`, restore the brightness, and restart
    hypridle.

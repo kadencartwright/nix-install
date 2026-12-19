@@ -366,7 +366,27 @@ def run_trial(args):
     return 0 if summary["valid"] else 1
 
 
-UI_METRICS = ("frame_ms", "key_to_raf_ms", "wheel_to_scroll_raf_ms")
+UI_METRICS = (
+    "frame_ms",
+    "key_to_raf_ms",
+    "wheel_to_scroll_raf_ms",
+    "burst_work_ms",
+    "burst_to_raf_ms",
+    "cold_burst_to_raf_ms",
+    "warm_burst_to_raf_ms",
+)
+# Interactions are gated on p95 vs AC. Frame intervals and pure task time are
+# reported; frame pacing is gated only with --gate-frames.
+GATED = ("key_to_raf_ms", "wheel_to_scroll_raf_ms", "burst_to_raf_ms", "cold_burst_to_raf_ms", "warm_burst_to_raf_ms")
+
+
+def effective_policy(run):
+    """What the hardware ran, independent of the label or PPD's reported profile."""
+    p = run.get("summary", {}).get("policy") or {}
+    return json.dumps(
+        [p.get("platform_profile"), p.get("epp_set"), p.get("no_turbo"), p.get("max_perf_pct"),
+         p.get("global_boost"), p.get("policy_boost")]
+    )
 
 
 def load(paths):
@@ -405,6 +425,12 @@ def compare(args):
     rows = {}
     for label, members in groups.items():
         valid = [r for r in members if r.get("summary", {}).get("valid", True) and (ui_of(r) or {}).get("valid", True)]
+        # Drop runs whose effective policy differs from the label's majority, e.g.
+        # PPD reporting power-saver while the hardware stayed on balanced.
+        policies = [effective_policy(r) for r in valid]
+        majority = max(set(policies), key=policies.count) if policies else None
+        mismatched = [r["_path"] for r, pol in zip(valid, policies) if pol != majority]
+        valid = [r for r, pol in zip(valid, policies) if pol == majority]
         watts = median([r.get("summary", {}).get("mean_w_energy") for r in valid])
         p95 = {m: median([(ui_of(r) or {}).get(m, {}).get("p95") for r in valid]) for m in UI_METRICS}
         drops = median([(ui_of(r) or {}).get("estimated_drop_pct") for r in valid])
@@ -421,18 +447,22 @@ def compare(args):
             "p95_ratio_vs_ac": {
                 m: round(p95[m] / ac_p95[m], 3) if p95[m] and ac_p95[m] else None for m in UI_METRICS
             },
+            "policy": json.loads(majority) if majority else None,
+            "policy_mismatch_excluded": mismatched,
         }
     ref = rows.get(args.reference) if args.reference else None
     for label, row in rows.items():
         if ref and ref["median_w"] and row["median_w"]:
             row["delta_w_vs_ref"] = round(row["median_w"] - ref["median_w"], 3)
             row["runtime_ratio_vs_ref"] = round(ref["median_w"] / row["median_w"], 3)
-        ratios = [v for v in row["p95_ratio_vs_ac"].values() if v is not None]
+        gated = GATED + (("frame_ms",) if args.gate_frames else ())
+        ratios = [v for m, v in row["p95_ratio_vs_ac"].items() if m in gated and v is not None]
         checks = []
         if row["valid_runs"] < args.min_runs:
             checks.append(f"only {row['valid_runs']} valid run(s), need {args.min_runs}")
         if ratios and max(ratios) > args.max_p95_ratio:
-            checks.append(f"p95 ratio {max(ratios)} > {args.max_p95_ratio} (sluggish)")
+            worst = max((m for m in gated if (row["p95_ratio_vs_ac"].get(m) or 0) == max(ratios)))
+            checks.append(f"{worst} p95 ratio {max(ratios)} > {args.max_p95_ratio} (sluggish)")
         if not ratios and ac_runs:
             checks.append("no UI latency data")
         if args.target_w and row["median_w"] and row["median_w"] > args.target_w:
@@ -463,6 +493,7 @@ def main(argv=None):
     c.add_argument("--target-w", type=float)
     c.add_argument("--max-p95-ratio", type=float, default=1.10)
     c.add_argument("--min-runs", type=int, default=3)
+    c.add_argument("--gate-frames", action="store_true", help="also gate frame-interval p95 vs AC")
     args = parser.parse_args(argv)
     if args.cmd == "sample":
         print(json.dumps(sample(profile=not args.no_profile), indent=2))
