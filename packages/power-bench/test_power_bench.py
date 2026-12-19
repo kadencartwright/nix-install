@@ -146,6 +146,19 @@ class SampleTests(unittest.TestCase):
         for needle in ("brightness", "policy changed", "discharging", "suspended"):
             self.assertIn(needle, r)
 
+    def test_forced_discharge_on_ac(self):
+        write(self.sys, "class/power_supply/BAT0/charge_behaviour", "auto inhibit-charge [force-discharge]")
+        runs = self.series()
+        for r in runs:
+            r["ac_online"] = True
+            r["batteries"]["BAT0"]["charge_behaviour"] = "force-discharge"
+        self.assertEqual(self.snap()["batteries"]["BAT0"]["charge_behaviour"], "force-discharge")
+        summary = pb.summarize(runs)
+        self.assertTrue(summary["valid"], summary["reasons"])
+        self.assertTrue(summary["forced_discharge"])
+        runs[2]["batteries"]["BAT0"]["charge_behaviour"] = "auto"
+        self.assertIn("discharging", " ".join(pb.summarize(runs)["reasons"]))
+
     def test_summary_resolution_floor(self):
         s = pb.summarize(self.series(n=2, step_s=60, step_uwh=100_000))
         self.assertFalse(s["valid"])

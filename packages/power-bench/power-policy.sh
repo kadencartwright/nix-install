@@ -6,6 +6,8 @@
 #   power-policy apply [--platform P] [--epp E] [--max-perf-pct N] [--turbo on|off]
 #   power-policy restore          # write back the values saved by the first apply
 #   power-policy rapl             # read-only RAPL energy counters (root-only files)
+#   power-policy discharge on|off # ThinkPad EC: run from the battery with AC
+#                                 # connected (force-discharge), or back to auto
 #
 # PPD watches platform_profile and switches its own profile (rewriting EPP) when
 # it changes, so platform is written first and EPP last, after PPD settles.
@@ -21,6 +23,7 @@ shopt -s nullglob
 files() { local f; for f in "$cpu"/cpufreq/policy[0-9]*/"$1"; do printf '%s\n' "$f"; done; }
 epp_files() { files energy_performance_preference; }
 boost_files() { files boost; }
+behaviour_files() { local f; for f in /sys/class/power_supply/BAT[0-9]*/charge_behaviour; do printf '%s\n' "$f"; done; }
 
 show() {
   printf 'ppd=%s platform=%s\n' "$(powerprofilesctl get 2>/dev/null || echo '?')" "$(cat "$platform" 2>/dev/null || echo none)"
@@ -28,6 +31,7 @@ show() {
   [[ -r $cpu/cpufreq/boost ]] && printf 'boost=%s\n' "$(cat $cpu/cpufreq/boost)"
   local f
   for f in $(epp_files); do printf '%s\n' "$(cat "$f")"; done | sort | uniq -c | sed 's/^ */epp x/'
+  for f in $(behaviour_files); do printf '%s %s\n' "${f#/sys/class/power_supply/}" "$(cat "$f")"; done
   [[ -e $state/saved ]] && echo "saved state present: $state/saved (run restore)"
   return 0
 }
@@ -122,6 +126,27 @@ restore() {
     esac
   done < "$state/saved"
   rm -f "$state/saved"
+  set_behaviour auto
+  show
+}
+
+# Kernel default is auto and a reboot resets it, so nothing is saved; restore
+# also returns to auto so a forgotten forced discharge cannot drain the battery.
+set_behaviour() {
+  local f
+  for f in $(behaviour_files); do
+    if [[ $1 == auto ]] && ! grep -q '\[force-discharge\]' "$f"; then continue; fi
+    grep -qw -- "$1" "$f" || die "$f does not support $1"
+    echo "$1" > "$f"
+  done
+}
+
+discharge() {
+  case "${1-}" in
+    on) [[ -n $(behaviour_files) ]] || die "no battery charge_behaviour control"; set_behaviour force-discharge ;;
+    off) set_behaviour auto ;;
+    *) die "discharge takes on|off" ;;
+  esac
   show
 }
 
@@ -142,5 +167,6 @@ case "$cmd" in
   apply) apply "$@" ;;
   restore) restore ;;
   rapl) rapl ;;
-  *) die "usage: power-policy {show|apply|restore|rapl}" ;;
+  discharge) discharge "$@" ;;
+  *) die "usage: power-policy {show|apply|restore|rapl|discharge on|off}" ;;
 esac

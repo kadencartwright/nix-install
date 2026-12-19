@@ -11,6 +11,7 @@ Never reads a runtime-suspended GPU's DPM or busy files, because that wakes it.
 import argparse
 import json
 import os
+import re
 import shutil
 import statistics
 import subprocess
@@ -36,6 +37,14 @@ def number(path):
         return int(value) if value is not None else None
     except ValueError:
         return None
+
+
+def selected(value):
+    """The bracketed choice in a sysfs list such as '[auto] inhibit-charge'."""
+    if value is None:
+        return None
+    m = re.search(r"\[([^\]]+)\]", value)
+    return m.group(1) if m else value
 
 
 def supplies(root):
@@ -70,6 +79,9 @@ def supplies(root):
                 "cycle_count": number(supply / "cycle_count"),
                 "start_threshold": number(supply / "charge_control_start_threshold"),
                 "end_threshold": number(supply / "charge_control_end_threshold"),
+                # ThinkPad EC: force-discharge runs the system from the battery
+                # with AC connected, so trials can run while plugged in.
+                "charge_behaviour": selected(read(supply / "charge_behaviour")),
             }
         elif kind and kind.startswith(EXTERNAL_SUPPLIES) and number(supply / "online") == 1:
             ac_online = True
@@ -239,11 +251,15 @@ def summarize(samples, min_energy_uwh=200_000):
     reasons = []
     if not first["batteries"]:
         reasons.append("no battery found")
+    def forced(s):
+        return all(b.get("charge_behaviour") == "force-discharge" for b in s["batteries"].values())
+
     discharging = all(
-        not s["ac_online"] and s["batteries"]
+        (not s["ac_online"] or forced(s)) and s["batteries"]
         and all(b["status"] == "Discharging" for b in s["batteries"].values())
         for s in samples
     )
+    forced_discharge = any(s["ac_online"] for s in samples) and all(forced(s) for s in samples)
     if not discharging:
         reasons.append("not discharging for the whole run (AC online or charging)")
     if suspended > 1:
@@ -282,6 +298,7 @@ def summarize(samples, min_energy_uwh=200_000):
     return {
         "valid": not reasons,
         "reasons": reasons,
+        "forced_discharge": forced_discharge,
         "elapsed_s": round(elapsed, 1),
         "samples": len(samples),
         "start_capacity": [b["capacity"] for b in first["batteries"].values()],

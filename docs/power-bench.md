@@ -16,7 +16,7 @@ hardware.powerBench.policyHelper.enable = true;  # sudo power-policy (root, NOPA
 | `power-bench trial` | user | Timed run with 10 s samples and an optional workload after `--`. Prints energy-based mean W and checks validity |
 | `power-bench compare` | user | Groups runs by label. Computes the median W, the delta and runtime ratio against a reference label, and the UI p95 ratio against AC runs, then gives a pass or fail |
 | `ui-bench [s] [Hz]` | user | Playwright and Chromium (Wayland) proxy: frame interval, key→next rAF, wheel→scroll rAF p50/p95/p99, estimated dropped frames |
-| `sudo power-policy` | root via a narrow sudo rule | `show`, `apply [--platform P] [--epp E] [--max-perf-pct N] [--turbo on\|off]`, `restore`, `rapl` |
+| `sudo power-policy` | root via a narrow sudo rule | `show`, `apply [--platform P] [--epp E] [--max-perf-pct N] [--turbo on\|off]`, `restore`, `rapl`, `discharge on\|off` |
 
 ## Guarantees and limits
 
@@ -45,6 +45,22 @@ hardware.powerBench.policyHelper.enable = true;  # sudo power-policy (root, NOPA
   profile, rewriting EPP, so `apply`/`restore` write EPP afterwards. Arguments
   must be fixed EPP names or 0–255, a value from the kernel's
   `platform_profile_choices`, `on`/`off`, or 30–100. The helper takes no paths.
+
+## Trials while plugged in (ThinkPad `charge_behaviour`)
+
+On ThinkPads whose battery exposes `charge_behaviour` with `force-discharge`
+(Z16 Gen 2 does), `sudo power-policy discharge on` makes the EC run the system
+from the battery with AC still connected. `discharge off`, `restore` and a
+reboot return it to `auto`.
+
+`power-bench trial` accepts these runs as valid only if every sample shows
+every battery in `force-discharge` and `Discharging`. The summary marks them
+`forced_discharge: true`.
+
+AC still reads online, so UPower reports `OnBattery=false`, PPD stays in its
+AC mode, and power-source hooks may re-select `performance`. Set the policy
+explicitly after `discharge on`. The automatic on-battery path still needs one
+real unplug to verify.
 
 ## Protocol
 
