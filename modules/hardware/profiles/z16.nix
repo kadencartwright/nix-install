@@ -6,6 +6,7 @@
     inputs.nixos-hardware.nixosModules.common-cpu-amd
     inputs.nixos-hardware.nixosModules.common-cpu-amd-pstate
     inputs.nixos-hardware.nixosModules.common-gpu-amd
+    ../z16-power.nix
   ];
 
   hardware.enableRedistributableFirmware = true;
@@ -14,4 +15,5 @@
 
   services.power-profiles-daemon.autoSwitchOnPowerSource.enable = true;
   hardware.batteryCare.enable = true;
+  hardware.z16Power.enable = true;
 }
