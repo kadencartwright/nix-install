@@ -6,6 +6,7 @@
     inputs.nixos-hardware.nixosModules.common-cpu-amd
     inputs.nixos-hardware.nixosModules.common-cpu-amd-pstate
     inputs.nixos-hardware.nixosModules.common-gpu-amd
+    ../power-bench.nix
     ../z16-power.nix
   ];
 
@@ -16,4 +17,6 @@
   services.power-profiles-daemon.autoSwitchOnPowerSource.enable = true;
   hardware.batteryCare.enable = true;
   hardware.z16Power.enable = true;
+  hardware.powerBench.enable = true;
+  hardware.powerBench.policyHelper.enable = true;
 }

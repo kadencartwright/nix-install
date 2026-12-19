@@ -48,6 +48,13 @@ in
       enable = true;
       criticalPowerAction = "PowerOff";
     };
+    # upower.service is only D-Bus activated, and PPD 0.30 connects to it with
+    # G_DBUS_PROXY_FLAGS_DO_NOT_AUTO_START, so start it at boot, before PPD.
+    systemd.services.upower.wantedBy = [ "multi-user.target" ];
+    systemd.services.power-profiles-daemon = {
+      wants = [ "upower.service" ];
+      after = [ "upower.service" ];
+    };
 
     # Keep the RX 6550M (1002:743f) runtime-suspended whenever the iGPU is
     # driving the display. This is amdgpu's default; the rule stops anything
