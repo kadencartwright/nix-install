@@ -13,12 +13,23 @@
 # automatically, because on amd-pstate it disables boost (cpb=0).
 {
   config,
+  inputs,
   lib,
+  pkgs,
   ...
 }:
 
 let
   cfg = config.hardware.z16Power;
+
+  # The shared hypridle.conf (dotfiles input) still uses the pre-Lua
+  # `hyprctl dispatch dpms off`, which Hyprland 0.57's Lua config rejects, so
+  # the panel was never switched off when idle. Rewrite it for this host only.
+  upstreamIdle = builtins.readFile "${inputs.dotfiles}/hyprland/hypridle.conf";
+  fixedIdle = builtins.replaceStrings
+    [ "hyprctl dispatch dpms off" "hyprctl dispatch dpms on" ]
+    [ "hyprctl dispatch 'hl.dsp.dpms(\"off\")'" "hyprctl dispatch 'hl.dsp.dpms(\"on\")'" ]
+    upstreamIdle;
 in
 {
   options.hardware.z16Power.enable =
@@ -39,7 +50,15 @@ in
             || config.hardware.system76.power-daemon.enable);
         message = "hardware.z16Power: power-profiles-daemon must be the only power manager (disable TLP, auto-cpufreq, tuned, system76).";
       }
+      {
+        assertion = !(lib.hasInfix "dispatch dpms" fixedIdle) && lib.hasInfix "hl.dsp.dpms(\"off\")" fixedIdle;
+        message = "hardware.z16Power: the hypridle.conf DPMS rewrite no longer matches the dotfiles input.";
+      }
     ];
+
+    home-manager.users.k.xdg.configFile."hypr/hypridle.conf" = {
+      source = lib.mkForce (pkgs.writeText "hypridle.conf" fixedIdle);
+    };
 
     # Lets PPD see the battery state, which it needs to choose balance_power.
     # The Z16 has no swap, so UPower's default critical action (HybridSleep)
