@@ -569,9 +569,58 @@ reconcile_lid() {
 }
 
 watch_lid() {
+  local tmp fifo sock pids=()
+  tmp=$(mktemp -d)
+  fifo="$tmp/events"
+  mkfifo "$fifo"
+  exec 3<>"$fifo"
+
+  cleanup_watch() {
+    local p
+    for p in "${pids[@]}"; do
+      kill "$p" 2>/dev/null || true
+    done
+    exec 3>&- 2>/dev/null || true
+    rm -rf "$tmp"
+  }
+  trap cleanup_watch EXIT INT TERM
+
+  # Watch systemd-logind LidClosed property changes on the system bus.
+  if command -v dbus-monitor >/dev/null 2>&1; then
+    (
+      dbus-monitor --system \
+        "type='signal',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged',path='/org/freedesktop/login1'" \
+        2>/dev/null | while IFS= read -r line; do
+          case "$line" in
+            *LidClosed*) printf 'lid\n' >&3 ;;
+          esac
+        done
+    ) &
+    pids+=($!)
+  fi
+
+  # Watch Hyprland monitor plug/unplug events via its IPC event socket.
+  if command -v socat >/dev/null 2>&1 && [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
+    sock="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/hypr/${HYPRLAND_INSTANCE_SIGNATURE}/.socket2.sock"
+    if [[ -S "$sock" ]]; then
+      (
+        socat -U - "UNIX-CONNECT:$sock" 2>/dev/null | while IFS= read -r line; do
+          case "$line" in
+            monitoradded*|monitorremoved*) printf 'monitor\n' >&3 ;;
+          esac
+        done
+      ) &
+      pids+=($!)
+    fi
+  fi
+
+  reconcile_lid || echo "Could not reconcile laptop lid display state" >&2
   while true; do
+    # Block on lid/monitor events with a 60s safety fallback instead of 2s polling.
+    if IFS= read -r -t 60 _ <&3; then
+      while IFS= read -r -t 0.2 _ <&3; do :; done
+    fi
     reconcile_lid || echo "Could not reconcile laptop lid display state" >&2
-    sleep 2
   done
 }
 

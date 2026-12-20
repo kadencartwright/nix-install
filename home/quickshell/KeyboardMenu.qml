@@ -121,6 +121,8 @@ PanelWindow {
     Command {
         id: displayStatus
         command: [root.displayBinary, "layout-status"]
+        autoRun: false
+        active: root.opened
         interval: 5000
         onOutputChanged: {
             try { root.displayInfo = JSON.parse(output || "{}") } catch (_) {}
@@ -129,22 +131,28 @@ PanelWindow {
     Command {
         id: networkStatus
         command: [root.networkBinary, "status"]
+        autoRun: false
+        active: root.opened
         interval: 3000
         onOutputChanged: {
             try { root.networkInfo = JSON.parse(output || "{}") } catch (_) {}
         }
     }
-    Command { id: wifiStatus; command: ["nmcli", "radio", "wifi"]; interval: 3000; onOutputChanged: root.wifiState = output }
-    Command { id: profileStatus; command: ["powerprofilesctl", "get"]; interval: 3000; onOutputChanged: root.powerProfile = output }
+    Command { id: wifiStatus; command: ["nmcli", "radio", "wifi"]; autoRun: false; active: root.opened; interval: 3000; onOutputChanged: root.wifiState = output }
+    Command { id: profileStatus; command: ["powerprofilesctl", "get"]; autoRun: false; active: root.opened; interval: 3000; onOutputChanged: root.powerProfile = output }
     Command {
         id: batteryStatus
         command: ["sh", "-c", "paste -d' ' /sys/class/power_supply/BAT0/capacity /sys/class/power_supply/BAT0/status 2>/dev/null"]
+        autoRun: false
+        active: root.opened
         interval: 10000
         onOutputChanged: root.batterySummary = output
     }
     Command {
         id: codexStatus
         command: ["sh", "-c", "codexbar --format '{session_pct}% · {session_reset}' 2>/dev/null | jq -r .text | sed 's/<[^>]*>//g'"]
+        autoRun: false
+        active: root.opened
         interval: 300000
         onOutputChanged: if (output) root.codexSummary = output
     }

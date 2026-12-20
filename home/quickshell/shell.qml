@@ -10,6 +10,12 @@ import Quickshell.Widgets
 ShellRoot {
     id: shell
     property string mainDisplayBrightness: ""
+    property string networkName: "Offline"
+    property bool wifiEnabled: false
+    property string battery: ""
+    property string batteryStatus: ""
+    property string profile: "Balanced"
+    property string codex: "…"
     readonly property string trayWindowToggleBinary: {
         const configured=Quickshell.env("TRAY_WINDOW_TOGGLE_BINARY")
         return configured&&configured.length>0?configured:"tray-window-toggle"
@@ -31,9 +37,73 @@ ShellRoot {
     }
 
     Command {
+        id: mainBrightnessCmd
         command:["display-control","main-brightness"]
-        interval:15000
+        interval:60000
         onOutputChanged:shell.mainDisplayBrightness=output?output+"%":""
+    }
+
+    // Event-driven network watcher: replaces 3s/5s nmcli polling loops across bars.
+    Process {
+        id: networkWatcher
+        running: true
+        command: [
+            "bash", "-c",
+            "emit() { w=$(nmcli radio wifi 2>/dev/null || echo disabled); s=$(nmcli -t -f active,ssid dev wifi 2>/dev/null | sed -n 's/^yes://p' | head -1); printf '%s|%s\\n' \"$w\" \"$s\"; }; emit; nmcli monitor 2>/dev/null | while IFS= read -r _; do while IFS= read -r -t 0.3 _; do :; done; emit; done"
+        ]
+        stdout: SplitParser {
+            onRead: (line) => {
+                let idx = line.indexOf("|")
+                if (idx < 0) return
+                shell.wifiEnabled = line.slice(0, idx) === "enabled"
+                shell.networkName = line.slice(idx + 1) || "Offline"
+            }
+        }
+        onExited: networkWatcherRestart.restart()
+    }
+    Timer { id: networkWatcherRestart; interval: 5000; onTriggered: networkWatcher.running = true }
+
+    // Event-driven PPD watcher: replaces 2s powerprofilesctl polling.
+    Process {
+        id: profileWatcher
+        running: true
+        command: [
+            "bash", "-c",
+            "emit() { powerprofilesctl get 2>/dev/null | sed 's/power-saver/Saver/;s/balanced/Balanced/;s/performance/Perf/'; }; emit; dbus-monitor --system \"type='signal',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged',path='/org/freedesktop/UPower/PowerProfiles'\" 2>/dev/null | while IFS= read -r line; do case \"$line\" in *ActiveProfile*) emit ;; esac; done"
+        ]
+        stdout: SplitParser {
+            onRead: (line) => {
+                let value = line.trim()
+                if (value) shell.profile = value
+            }
+        }
+        onExited: profileWatcherRestart.restart()
+    }
+    Timer { id: profileWatcherRestart; interval: 5000; onTriggered: profileWatcher.running = true }
+
+    // Event-driven battery watcher (instant on AC/udev changes, 60s fallback).
+    Process {
+        id: batteryWatcher
+        running: true
+        command: [
+            "bash", "-c",
+            "emit() { paste -d' ' /sys/class/power_supply/BAT0/capacity /sys/class/power_supply/BAT0/status 2>/dev/null || echo ''; }; emit; exec 3< <(udevadm monitor --udev --subsystem-match=power_supply 2>/dev/null); while true; do if IFS= read -r -t 60 _ <&3; then while IFS= read -r -t 0.2 _ <&3; do :; done; fi; emit; done"
+        ]
+        stdout: SplitParser {
+            onRead: (line) => {
+                let p = line.trim().split(" ")
+                shell.battery = p[0] ? p[0] + "%" : ""
+                shell.batteryStatus = p[1] || ""
+            }
+        }
+        onExited: batteryWatcherRestart.restart()
+    }
+    Timer { id: batteryWatcherRestart; interval: 10000; onTriggered: batteryWatcher.running = true }
+
+    Command {
+        command:["sh","-c","codexbar --format '{session_pct}% - {session_reset}' 2>/dev/null | jq -r .text | sed 's/<[^>]*>//g'"]
+        interval:300000
+        onOutputChanged: if(output) shell.codex = output
     }
 
     Variants {
@@ -49,14 +119,14 @@ ShellRoot {
 
             property string popupKind: ""
             property real popupAnchorX: 0
-            property string networkName: "Offline"
-            property bool wifiEnabled: false
+            property string networkName: shell.networkName
+            property bool wifiEnabled: shell.wifiEnabled
             property string volume: "0%"
             property string displayBrightness: shell.mainDisplayBrightness
-            property string battery: ""
-            property string batteryStatus: ""
-            property string profile: "Balanced"
-            property string codex: "…"
+            property string battery: shell.battery
+            property string batteryStatus: shell.batteryStatus
+            property string profile: shell.profile
+            property string codex: shell.codex
             property string voxtypeState: "idle"
             property bool volumeInitialized: false
             property bool brightnessInitialized: false
@@ -76,8 +146,6 @@ ShellRoot {
                 }
             }
 
-            Command { command:["sh","-c","nmcli -t -f active,ssid dev wifi | sed -n 's/^yes://p' | head -1"]; interval:5000; onOutputChanged: bar.networkName=output||"Offline" }
-            Command { command:["nmcli","radio","wifi"]; interval:3000; onOutputChanged: bar.wifiEnabled=output==="enabled" }
             Command {
                 command:["sh","-c","find /sys/class/backlight -mindepth 1 -maxdepth 1 -type l | head -1"]
                 onOutputChanged: if(output) bar.backlightPath=output
@@ -119,9 +187,6 @@ ShellRoot {
                 onLoadFailed:bar.voxtypeState="idle"
                 onFileChanged:reload()
             }
-            Command { command:["sh","-c","paste -d' ' /sys/class/power_supply/BAT0/capacity /sys/class/power_supply/BAT0/status 2>/dev/null"]; interval:10000; onOutputChanged: { let p=output.split(" "); bar.battery=p[0]?p[0]+"%":""; bar.batteryStatus=p[1]||"" } }
-            Command { command:["sh","-c","powerprofilesctl get 2>/dev/null | sed 's/power-saver/Saver/;s/balanced/Balanced/;s/performance/Perf/'"]; interval:2000; onOutputChanged: if(output)bar.profile=output }
-            Command { command:["sh","-c","codexbar --format '{session_pct}% - {session_reset}' 2>/dev/null | jq -r .text | sed 's/<[^>]*>//g'"]; interval:300000; onOutputChanged: if(output)bar.codex=output }
             function togglePopup(kind, x) {
                 if (popupKind === kind && dropdown.visible) { closePopup(); return }
                 dropdownCloseTimer.stop()
@@ -140,8 +205,8 @@ ShellRoot {
                 dropdownCloseTimer.restart()
             }
             function cyclePowerProfile() {
-                let next = profile === "Balanced" ? "Perf" : profile === "Perf" ? "Saver" : "Balanced"
-                profile = next
+                let next = shell.profile === "Balanced" ? "Perf" : shell.profile === "Perf" ? "Saver" : "Balanced"
+                shell.profile = next
                 Quickshell.execDetached(["powerprofilesctl", "set", next === "Perf" ? "performance" : next === "Saver" ? "power-saver" : "balanced"])
             }
             function showOsd(icon, label, value, maximum) {
@@ -156,7 +221,10 @@ ShellRoot {
             function readBrightness() {
                 if(!backlightMaxLoaded||!backlightValueFile.loaded)return
                 let value=Math.round((Number(backlightValueFile.text().trim())||0)*100/backlightMax)
-                if(brightnessInitialized&&value!==lastBrightness)showOsd("󰃠","Brightness",value)
+                if(brightnessInitialized&&value!==lastBrightness) {
+                    showOsd("󰃠","Brightness",value)
+                    mainBrightnessCmd.run()
+                }
                 lastBrightness=value;brightnessInitialized=true
             }
             function activateTrayItem(item) {
@@ -376,6 +444,7 @@ ShellRoot {
                         }
                         Loader {
                             id: panelLoader
+                            active: dropdown.visible && bar.popupKind !== ""
                             width: parent.width; height: parent.height - (bar.popupKind === "codex" ? 0 : 43)
                             clip: true
                             sourceComponent: bar.popupKind==="screen"?screenComponent:bar.popupKind==="theme"?themeComponent:bar.popupKind==="network"?networkComponent:bar.popupKind==="audio"?audioComponent:bar.popupKind==="display"?displayComponent:bar.popupKind==="calendar"?calendarComponent:bar.popupKind==="codex"?codexComponent:bar.popupKind==="battery"?batteryComponent:bar.popupKind==="voxtype"?voxtypeComponent:bar.popupKind==="meeting"?meetingComponent:mediaComponent

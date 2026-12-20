@@ -159,7 +159,9 @@ Other measured idle findings:
 | --- | --- | --- |
 | Stock PPD `balanced` on battery (`B0`: `balance_performance`, boost on) | **Adopted (default)** | Only PPD-native battery policy that passes `≤ 1.10×` burst responsiveness (`1.04–1.05× AC`, 2.3–2.5 % drops). Zero extra managers. |
 | `hardware.z16Power.batteryAwareBalanced` (UPower → `B1` `balance_power` + `PowerOff` at 2 %) | **Off by default (opt-in)** | Fails the `≤ 1.10×` burst gate (`1.14–1.18× AC`) for only 0.62–0.78 W saved (~20–25 min). Enable if you prefer that trade-off. |
-| `hypridle.conf` DPMS rewrite (`hl.dsp.dpms({action="off"\|"on"})`) | **Adopted** | Verified idempotent on Hyprland 0.57.2 (`false→false`, `true→true`); fixes broken legacy `dispatch dpms` and avoids the positional-arg toggle bug. Saves full OLED + compositor draw when idle with zero interactive cost. |
+| `hypridle.conf` DPMS + battery-only suspend (`hl.dsp.dpms({action="off"\|"on"})`, 330 s DPMS off, 1200 s battery-only `s2idle`) | **Adopted** | Verified idempotent on Hyprland 0.57.2 (`false→false`, `true→true`); turns OLED off 30 s after lock and suspends on battery after 20 min while leaving AC/docked sessions awake. |
+| `hardware.z16Power.quietFan` (`thinkfan`, 0 RPM < 50 °C, EC `auto` > 80 °C) | **Adopted (default)** | Stops the `balanced` firmware's ~2980 RPM spin at 35–40 °C (~0.8 W saved at idle/light load, zero CPU latency cost). Monitors only `k10temp` + `thinkpad` CPU/board hwmon sensors so the RX 6550M stays suspended. Active after reboot (`thinkpad_acpi fan_control=1`). |
+| Quickshell event-driven bar watchers + closed-panel gating, event-driven `display-lid` (`home/quickshell/`, `scripts/display-control.sh`) | **Adopted (all desktops)** | Replaced 2–5 s background `nmcli`/`powerprofilesctl`/`display-control` polling loops with `nmcli monitor`, `dbus-monitor`, `udevadm monitor`, and `socat` Hyprland IPC events; gated `KeyboardMenu` `Command` timers on `opened` and `panelLoader` on `dropdown.visible`. |
 | RX 6550M (`1002:743f`) udev `power/control=auto` pin | **Adopted** | Confirms dGPU stays runtime-suspended (98.9 % measured). |
 | OpenAmp removed from `hosts/Z16/default.nix` | **Adopted** | Eliminated 64-frame / 48 kHz PipeWire spin (~15 % CPU). Restore `./openamp.nix` in `hosts/Z16/default.nix` to re-enable. |
 | `P2` / `P3` / `L1` / custom EPP 160 | **Rejected** | `P2` and `P3` fail responsiveness (`1.23×` and `3.00×`). `L1` and `EPP 160` cannot be expressed by PPD 0.30 alone without a second writer that fights PPD. |
@@ -219,6 +221,10 @@ powerprofilesctl set performance
 
 ## Rollback
 
+- **Disable `thinkfan` quiet fan curve:** set
+  `hardware.z16Power.quietFan = false;` in
+  [`modules/hardware/profiles/z16.nix`](../modules/hardware/profiles/z16.nix),
+  commit, and run `nhr` (returns immediately to EC firmware `level auto`).
 - **Whole Z16 policy:** set `hardware.z16Power.enable = false;` in
   [`modules/hardware/profiles/z16.nix`](../modules/hardware/profiles/z16.nix),
   commit, and run `nhr`.
@@ -242,8 +248,14 @@ powerprofilesctl set performance
       `autoSwitchOnPowerSource` switches PPD to `balanced` with EPP
       `balance_performance` on battery and back to `performance` on AC, and
       that settings survive suspend/resume.
-- [ ] Confirm `hypridle` turns the OLED off after its idle timeout and turns it
-      back on cleanly on wake without toggling off an already-on display.
+- [ ] After `nhr` + one reboot (so `thinkpad_acpi` loads with `fan_control=1`),
+      confirm `systemctl is-active thinkfan` is active, fan sits at `0 RPM`
+      below 50 °C, and RX 6550M (`card1`) stays `suspended`.
+- [ ] Confirm `hypridle` turns the OLED off cleanly at 330 s, turns it back on
+      on wake without toggling off an already-on display, and suspends at 20 min
+      only when unplugged.
+- [ ] Check idle `APU` / `power_now` after `nhr` to measure the real-world watt
+      reduction from stopping Quickshell / `display-lid` polling + `thinkfan`.
 - [ ] Optional: run a 1-hour uncontrolled real-use trial on battery
       (`power-bench trial --label B0-real --seconds 3600`) with your normal
       apps (without XWayland Spotify spinning) to verify real-world runtime.
