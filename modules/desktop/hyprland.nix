@@ -87,6 +87,7 @@ in
       qpwgraph
       slurp
       spotify
+      spotify-player
       swaynotificationcenter
       thunar
       waybar

@@ -807,6 +807,20 @@ in
 
   xdg.enable = true;
 
+  xdg.desktopEntries.spotify-player = lib.mkIf isDesktop {
+    name = "Spotify Player";
+    genericName = "Music Player";
+    comment = "Lightweight terminal Spotify client";
+    exec = ''${pkgs.alacritty}/bin/alacritty --class SpotifyPlayer --title "Spotify Player" -e ${pkgs.spotify-player}/bin/spotify_player'';
+    icon = "spotify";
+    terminal = false;
+    categories = [
+      "AudioVideo"
+      "Audio"
+      "Player"
+    ];
+  };
+
   xdg.mimeApps = {
     enable = true;
     associations.added = {
