@@ -21,7 +21,7 @@ before the real hardware install.
 | `alacritty` | Home Manager + system package | `programs.alacritty`, `pkgs.alacritty` | Added |
 | `atuin` | Home Manager package | `pkgs.atuin` | Added |
 | `bat` | Home Manager package | `pkgs.bat` | Added |
-| `bitwarden` | Desktop password manager | `pkgs.bitwarden-desktop` | Added for desktop hosts; its SSH agent socket is intentionally not used |
+| `bitwarden` | Desktop password manager | `pkgs.bitwarden-desktop` | Removed; 1Password is installed and the dotfiles Bitwarden SSH agent override is stripped |
 | `blueman` | Bluetooth service and applet | `services.blueman.enable` | Added for desktop hosts |
 | `bluetui` | Desktop user tool | `pkgs.bluetui` | Added for desktop hosts |
 | `brightnessctl` | System package | `pkgs.brightnessctl` | Added |

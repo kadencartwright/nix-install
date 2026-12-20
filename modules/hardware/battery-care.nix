@@ -110,12 +110,14 @@ in
         ExecStart = "${control}/bin/battery-charge sync";
       };
     };
-    # Also reconcile after resume or missed power-supply events.
+    # Also reconcile after resume or missed power-supply events. The udev rule
+    # below already handles plug/unplug immediately, so keep the fallback sparse.
     systemd.timers.battery-care = {
       wantedBy = [ "timers.target" ];
       timerConfig = {
         OnBootSec = "30s";
-        OnUnitInactiveSec = "30s";
+        OnUnitInactiveSec = "10min";
+        AccuracySec = "1min";
       };
     };
     services.udev.extraRules = ''

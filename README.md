@@ -167,8 +167,8 @@ SIGKILL exercises stale-state recovery; the singleton's 30-second safety
 reconciliation returns the UI to idle and marks the session failed.
 
 SSH authentication uses Home Manager's standard OpenSSH agent and regular key
-files. Bitwarden remains installed as a password manager, but the dotfiles'
-Bitwarden `SSH_AUTH_SOCK` override is removed from the generated Hyprland config.
+files. Bitwarden desktop is not installed, and the dotfiles' Bitwarden
+`SSH_AUTH_SOCK` override is removed from the generated Hyprland config.
 
 Lemurs authenticates graphical logins through PAM and unlocks the GNOME login
 keyring with the same password. The keyring remains the desktop Secret Service;

@@ -69,7 +69,6 @@ in
     (with pkgs; [
       alacritty
       bemoji
-      bitwarden-desktop
       brightnessctl
       chromiumDark
       displayControl
@@ -87,7 +86,6 @@ in
       qpwgraph
       slurp
       spotify
-      spotify-player
       swaynotificationcenter
       thunar
       waybar

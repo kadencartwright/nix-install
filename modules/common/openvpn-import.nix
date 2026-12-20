@@ -109,11 +109,13 @@ in
   };
 
   # Also retry failed imports, discover nested certificate changes, and scan at boot.
+  # systemd.paths.openvpn-import already watches top-level changes immediately.
   systemd.timers.openvpn-import = {
     wantedBy = [ "timers.target" ];
     timerConfig = {
       OnBootSec = "30s";
-      OnUnitActiveSec = "1min";
+      OnUnitActiveSec = "15min";
+      AccuracySec = "1min";
     };
   };
 }
