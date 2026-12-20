@@ -20,11 +20,16 @@
   services.power-profiles-daemon.autoSwitchOnPowerSource.enable = true;
   hardware.batteryCare.enable = true;
 
-  # Battery trials and tuning (docs/x1c-battery.md). batteryAwareBalanced is the
-  # candidate policy; confirm it with the pending live trials before relying on it.
+  # Battery trials and tuning (docs/x1c-battery.md).
+  # Live Matrix 3 + EPP probe trials rejected batteryAwareBalanced (EPP 192
+  # balance_power) as a 2.6-2.8x burst-latency regression on Meteor Lake; keep it
+  # off so stock PPD balanced stays at EPP 128 (balance_performance, 1.01-1.04x AC).
+  # Fix hypridle DPMS for Hyprland 0.57 so idle screens actually turn off (~2.85 W
+  # psys saved, zero responsiveness cost).
   hardware.powerBench.enable = true;
   hardware.powerBench.policyHelper.enable = true;
-  hardware.x1cBattery.batteryAwareBalanced = true;
+  hardware.x1cBattery.batteryAwareBalanced = false;
+  hardware.x1cBattery.fixHypridleDpms = true;
 
   # The X1C is a Gen 12 / Meteor Lake system.  Keep i915 out of stage 1 so
   # disk unlock and root mounting do not depend on early graphics startup.
